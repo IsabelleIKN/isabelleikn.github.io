@@ -62,7 +62,7 @@ h1{font-size:17px;font-weight:700;margin-bottom:5px}
 .s-regular{background:var(--reg-bg);color:var(--reg-fg)}
 .s-illustration{background:var(--ill-bg);color:var(--ill-fg)}
 .nwrap{max-height:0;overflow:hidden;transition:max-height .2s ease}
-.nwrap.open{max-height:400px}
+.nwrap.open{max-height:800px}
 .ninner{padding:0 10px 10px 55px}
 .ninput{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;resize:vertical;min-height:54px;font-family:inherit;outline:none;line-height:1.4}
 .ninput:focus{border-color:#aaa}
@@ -134,6 +134,38 @@ body:not(.mode-owner) #export-btn{display:none}
 .glang{position:absolute;bottom:3px;right:4px;font-size:11px;line-height:1}
 body:not(.mode-owner) .lang-select{pointer-events:none;opacity:.7}
 .mode-readonly .lang-select{pointer-events:none;opacity:.7}
+/* ── Binder card artwork ── */
+.card-view{display:flex;gap:12px;align-items:flex-start;padding-bottom:10px}
+.card-pic{width:112px;aspect-ratio:63/88;flex-shrink:0;border:none;padding:0;border-radius:6px;overflow:hidden;background:#e6e6e6;cursor:zoom-in;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);-webkit-tap-highlight-color:transparent}
+.card-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.card-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding-top:2px}
+.card-name{font-size:14px;font-weight:600}
+.card-sub{font-size:12px;color:#666}
+.card-rar{font-size:11px;color:var(--muted)}
+.card-warn{font-size:11px;color:#9a4a00;background:#fff1dc;padding:3px 6px;border-radius:5px;margin-top:2px}
+.card-actions{display:flex;gap:6px;margin-top:6px}
+.lbtn{padding:4px 10px;border:1px solid var(--border);border-radius:14px;background:#fff;cursor:pointer;font-size:12px;color:var(--text);-webkit-tap-highlight-color:transparent}
+.lbtn:active{background:#f0f0f0}
+.card-form{padding-bottom:10px}
+.cf-lbl{font-size:12px;color:#666;margin-bottom:4px;display:flex;justify-content:space-between}
+.cf-lbl a{color:#666}
+.cf-row{display:flex;gap:6px}
+.cf-row input{padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;outline:none;min-width:0;font-family:inherit;background:#fff}
+.cf-row input:focus{border-color:#aaa}
+.cf-set{flex:1}
+.cf-num{width:72px;flex-shrink:0}
+.cf-go{padding:6px 12px;border:none;border-radius:6px;background:var(--text);color:#fff;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.cf-go:disabled{opacity:.5}
+.cf-msg{font-size:11px;color:var(--muted);margin-top:4px;min-height:14px}
+.cf-msg.err{color:var(--accent)}
+.rthumb{width:24px;height:33px;border-radius:3px;overflow:hidden;border:none;padding:0;flex-shrink:0;background:#ddd;cursor:zoom-in;box-shadow:0 0 0 1px rgba(0,0,0,.1);-webkit-tap-highlight-color:transparent}
+.rthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mode-owner.auth-needed .card-form,.mode-owner.auth-needed .card-actions{pointer-events:none;opacity:.45}
+#lightbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out}
+#lightbox.show{display:flex}
+#lb-img{width:min(88vw,400px,calc((100vh - 120px) * 63 / 88));aspect-ratio:63/88;border-radius:14px;background:#333 center/cover no-repeat;object-fit:cover;display:block;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#lb-cap{color:#fff;font-size:13px;text-align:center;line-height:1.4}
+#lb-cap span{color:rgba(255,255,255,.65);font-size:12px}
 </style>
 </head>
 <body>
@@ -146,6 +178,7 @@ body:not(.mode-owner) .lang-select{pointer-events:none;opacity:.7}
     <span>♥ <b id="st-friend">0</b></span>
     <span>↑ <b id="st-upgrade">0</b></span>
     <span>🌐 <b id="st-lang">0</b></span>
+    <span>🃏 <b id="st-card">0</b></span>
   </div>
   <div id="mode-banner"></div>
   <div id="sync-banner"></div>
@@ -188,6 +221,8 @@ body:not(.mode-owner) .lang-select{pointer-events:none;opacity:.7}
 </div>
 <div id="list"></div>
 <button id="top-btn" aria-label="Back to top">↑</button>
+<datalist id="set-list"></datalist>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Card artwork" onclick="closeCard()"><img id="lb-img" alt=""><div id="lb-cap"></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script>
@@ -411,8 +446,238 @@ for(const p of POKEMON){
 
 function gs(id){
   const o=ownerState[id]||{status:'missing',note:'',illEx:false,upgradePossible:false,language:''};
-  return{status:'missing',note:'',illEx:false,upgradePossible:false,language:'',...o,friendHas:!!friendState[id]};
+  return{status:'missing',note:'',illEx:false,upgradePossible:false,language:'',card:null,...o,friendHas:!!friendState[id]};
 }
+
+// ── Binder card artwork (TCGdex) ────────────────────────────────────
+// ownerState[id].card = {set,setName,code,num,name,img,imgHi,rarity}
+// img = small image URL (thumbnails), imgHi = large image URL (full-screen view).
+const TCG='https://api.tcgdex.net/v2/en';
+const editingCard=new Set();
+const cardWarn={};
+const setDetailCache={};
+let setsPromise=null;
+
+// All paper TCG sets (Pokémon TCG Pocket sets excluded), newest first.
+function loadSets(){
+  if(!setsPromise){
+    setsPromise=Promise.all([
+      fetch(TCG+'/sets').then(r=>r.ok?r.json():Promise.reject(r.status)),
+      fetch(TCG+'/series/tcgp').then(r=>r.ok?r.json():{sets:[]}).catch(()=>({sets:[]}))
+    ]).then(([sets,pocket])=>{
+      const skip=new Set((pocket.sets||[]).map(s=>s.id));
+      const list=sets.filter(s=>!skip.has(s.id)).reverse();
+      document.getElementById('set-list').innerHTML=list.map(s=>'<option value="'+esc(s.name)+'">').join('');
+      return list;
+    }).catch(e=>{setsPromise=null;throw e;});
+  }
+  return setsPromise;
+}
+
+function setDetail(id){
+  if(!setDetailCache[id]){
+    setDetailCache[id]=fetch(TCG+'/sets/'+encodeURIComponent(id))
+      .then(r=>r.ok?r.json():Promise.reject(r.status))
+      .catch(e=>{delete setDetailCache[id];throw e;});
+  }
+  return setDetailCache[id];
+}
+
+// "025", "25", "025/165" all → "25"; "TG05" → "TG5"
+function normNum(n){
+  return String(n).toUpperCase().replace(/\s+/g,'').replace(/\/.*$/,'').replace(/^([A-Z-]*)0+(?=\d)/,'$1');
+}
+
+// Accepts a set id (sv03.5), exact name (151), printed code (MEW) or part of a name.
+// Gallery subsets ("Crown Zenith Galarian Gallery") are added after their main set.
+async function resolveSets(q){
+  const sets=await loadSets();
+  const ql=q.trim().toLowerCase();
+  let found=sets.filter(s=>s.id.toLowerCase()===ql);
+  if(!found.length)found=sets.filter(s=>s.name.toLowerCase()===ql);
+  if(!found.length&&/^[a-z0-9]{2,6}$/i.test(ql)){
+    const r=await fetch(TCG+'/sets?abbreviation.official=eq:'+encodeURIComponent(ql.toUpperCase()));
+    if(r.ok){
+      const ids=new Set((await r.json()).map(s=>s.id));
+      found=sets.filter(s=>ids.has(s.id));
+    }
+  }
+  if(!found.length)found=sets.filter(s=>s.name.toLowerCase().includes(ql)).slice(0,8);
+  const subsets=sets.filter(s=>!found.includes(s)&&found.some(f=>s.name.toLowerCase().startsWith(f.name.toLowerCase()+' ')));
+  return [...found,...subsets];
+}
+
+async function urlExists(u){
+  try{return (await fetch(u,{method:'HEAD'})).ok;}catch(_){return false;}
+}
+
+// TCGdex has no image for some cards. Gallery subsets (Trainer Gallery,
+// Galarian Gallery, Shiny Vault) live under the parent set's folder, and
+// images.pokemontcg.io covers most of the rest. Checked by HTTP status,
+// since pokemontcg.io answers a missing card with a placeholder image.
+async function findArtwork(set,card){
+  if(card.image)return{img:card.image+'/low.webp',imgHi:card.image+'/high.webp'};
+  const tries=[];
+  const sub=set.id.match(/^(.+?)(tg|gg|sv|cc)$/i);
+  if(sub&&set.serie){
+    const b='https://assets.tcgdex.net/en/'+set.serie.id+'/'+sub[1]+'/'+card.localId;
+    tries.push({img:b+'/low.webp',imgHi:b+'/high.webp'});
+  }
+  const pid=set.id.toLowerCase().replace(/([a-z])0+(?=\d)/g,'$1'); // sv03.5 → sv3.5
+  const num=/^\d+$/.test(card.localId)?String(+card.localId):card.localId;
+  for(const id of new Set([pid.replace('.5','pt5'),pid.replace('.5','5')])){
+    const b='https://images.pokemontcg.io/'+id+'/'+num;
+    tries.push({img:b+'.png',imgHi:b+'_hires.png'});
+  }
+  for(const t of tries)if(await urlExists(t.img))return t;
+  return{img:'',imgHi:''};
+}
+
+// Loose check that the card found is actually this Pokémon.
+function cardMatchesPokemon(pName,cName){
+  const flat=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const cn=flat(cName).replace(/[^a-z0-9]/g,'');
+  return flat(pName).split(/[\s()]+/)
+    .map(w=>w.replace(/[^a-z0-9]/g,''))
+    .filter(w=>w.length>=3&&!/^(alolan|galarian|hisuian|paldean|combat|blaze|aqua)$/.test(w))
+    .some(w=>cn.includes(w));
+}
+
+async function findCard(id){
+  if(MODE!=='owner')return;
+  const blk=document.getElementById('cb-'+id);if(!blk)return;
+  const setQ=blk.querySelector('.cf-set').value.trim();
+  const numQ=blk.querySelector('.cf-num').value.trim();
+  const msg=blk.querySelector('.cf-msg'),btn=blk.querySelector('.cf-go');
+  const say=(t,err)=>{msg.textContent=t;msg.classList.toggle('err',!!err);};
+  if(!setQ||!numQ){say('Enter both a set and a card number.',true);return;}
+  btn.disabled=true;say('Looking up…');
+  try{
+    const cands=await resolveSets(setQ);
+    if(!cands.length){say('No set found for "'+setQ+'".',true);return;}
+    const want=normNum(numQ);
+    let hit=null,hitSet=null;
+    for(const s of cands){
+      const d=await setDetail(s.id);
+      const c=(d.cards||[]).find(c=>normNum(c.localId)===want);
+      if(c){hit=c;hitSet=d;break;}
+    }
+    if(!hit){
+      say('No card '+numQ+' in '+cands.slice(0,3).map(s=>s.name).join(', ')+(cands.length>3?'…':'')+'.',true);
+      return;
+    }
+    let rarity='';
+    const [art]=await Promise.all([
+      findArtwork(hitSet,hit),
+      fetch(TCG+'/cards/'+encodeURIComponent(hit.id)).then(r=>r.ok?r.json():{}).then(d=>{rarity=d.rarity||'';}).catch(()=>{})
+    ]);
+    const p=POKEMON.find(q=>q.id===id);
+    if(p&&!cardMatchesPokemon(p.name,hit.name))cardWarn[id]='This card is '+hit.name+' — double-check the number?';
+    else delete cardWarn[id];
+    const cur=ownerState[id]||{status:'missing',note:'',illEx:false};
+    ownerState[id]={...cur,card:{
+      set:hitSet.id,setName:hitSet.name,
+      code:((hitSet.abbreviation||{}).official||'').split(':')[0],
+      num:hit.localId,name:hit.name,img:art.img,imgHi:art.imgHi,rarity
+    }};
+    saveOwnerD();
+    editingCard.delete(id);
+    refreshCard(id);
+  }catch(_){
+    say('Couldn\'t reach the card database. Check your connection and try again.',true);
+  }finally{
+    if(btn.isConnected)btn.disabled=false;
+  }
+}
+
+function editCard(id){
+  if(MODE!=='owner')return;
+  editingCard.add(id);delete cardWarn[id];
+  refreshCard(id);
+  const inp=document.querySelector('#cb-'+id+' .cf-set');
+  if(inp)inp.focus();
+}
+function cancelCardEdit(id){editingCard.delete(id);refreshCard(id);}
+function removeCard(id){
+  if(MODE!=='owner')return;
+  const p=POKEMON.find(q=>q.id===id);
+  if(!confirm('Remove the binder card for '+(p?p.name:id)+'?'))return;
+  const cur={...ownerState[id]};delete cur.card;
+  ownerState[id]=cur;delete cardWarn[id];
+  saveOwnerD();
+  refreshCard(id);
+}
+
+function cardLine(c){return c.setName+(c.code?' ('+c.code+')':'')+' · #'+c.num;}
+
+function rowThumbHtml(p){
+  const c=gs(p.id).card;
+  if(!c||!c.img)return '';
+  return '<button class="rthumb" onclick="openCard(\''+p.id+'\',event)" aria-label="Show '+esc(p.name)+' card">'+
+    '<img src="'+esc(c.img)+'" loading="lazy" alt=""></button>';
+}
+
+function cardBlockHtml(p){
+  const c=gs(p.id).card,own=MODE==='owner';
+  let h='';
+  if(c&&!editingCard.has(p.id)){
+    h='<div class="card-view">'+
+      '<button class="card-pic" onclick="openCard(\''+p.id+'\',event)" aria-label="Show card full size">'+
+        (c.img?'<img src="'+esc(c.img)+'" loading="lazy" alt="'+esc(c.name)+' card">':'No image yet')+
+      '</button>'+
+      '<div class="card-meta">'+
+        '<div class="card-name">'+esc(c.name)+'</div>'+
+        '<div class="card-sub">'+esc(cardLine(c))+'</div>'+
+        (c.rarity?'<div class="card-rar">'+esc(c.rarity)+'</div>':'')+
+        (cardWarn[p.id]?'<div class="card-warn">'+esc(cardWarn[p.id])+'</div>':'')+
+        (own?'<div class="card-actions">'+
+          '<button class="lbtn" onclick="editCard(\''+p.id+'\')">Change</button>'+
+          '<button class="lbtn" onclick="removeCard(\''+p.id+'\')">Remove</button>'+
+        '</div>':'')+
+      '</div></div>';
+  }else if(own){
+    const enter='onkeydown="if(event.key===\'Enter\')findCard(\''+p.id+'\')"';
+    h='<div class="card-form">'+
+      '<div class="cf-lbl"><span>Card in binder</span>'+
+        (c?'<a href="#" onclick="cancelCardEdit(\''+p.id+'\');return false">Cancel</a>':'')+
+      '</div>'+
+      '<div class="cf-row">'+
+        '<input class="cf-set" list="set-list" placeholder="Set, e.g. PAL" value="'+esc(c?c.setName:'')+'" autocomplete="off" autocapitalize="off" spellcheck="false" onfocus="loadSets().catch(()=>{})" '+enter+'>'+
+        '<input class="cf-num" placeholder="No." value="'+esc(c?c.num:'')+'" autocomplete="off" autocapitalize="characters" spellcheck="false" '+enter+'>'+
+        '<button class="cf-go" onclick="findCard(\''+p.id+'\')">Find</button>'+
+      '</div>'+
+      '<div class="cf-msg">Set code (PAL, MEW…) or set name, plus the card number</div>'+
+    '</div>';
+  }
+  return '<div class="cblock" id="cb-'+p.id+'">'+h+'</div>';
+}
+
+function refreshCard(id){
+  const p=POKEMON.find(q=>q.id===id);if(!p)return;
+  const blk=document.getElementById('cb-'+id);
+  if(blk)blk.outerHTML=cardBlockHtml(p);
+  const row=document.querySelector('.prow[data-id="'+id+'"] .rmain');
+  if(row){
+    const old=row.querySelector('.rthumb');if(old)old.remove();
+    const th=rowThumbHtml(p);
+    if(th)row.querySelector('.sbtn').insertAdjacentHTML('beforebegin',th);
+  }
+  updateStats();
+}
+
+function openCard(id,e){
+  if(e){e.stopPropagation();e.preventDefault();}
+  const c=gs(id).card;if(!c||!c.img)return;
+  const im=document.getElementById('lb-img');
+  im.removeAttribute('src');
+  im.style.backgroundImage='url("'+c.img+'")'; // small image is usually cached: shows while the large one loads
+  im.src=c.imgHi||c.img;
+  im.alt=c.name+' card';
+  document.getElementById('lb-cap').innerHTML='<b>'+esc(c.name)+'</b><br><span>'+esc(cardLine(c))+(c.rarity?' · '+esc(c.rarity):'')+'</span>';
+  document.getElementById('lightbox').classList.add('show');
+}
+function closeCard(){document.getElementById('lightbox').classList.remove('show');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCard();});
 
 function setLanguage(id,val){
   if(MODE==='readonly')return;
@@ -580,6 +845,8 @@ function updateStats(){
   const friendN=POKEMON.filter(p=>gs(p.id).friendHas).length;
   const upgradeN=POKEMON.filter(p=>gs(p.id).upgradePossible).length;
   const langN=POKEMON.filter(p=>!!gs(p.id).language).length;
+  const cardN=POKEMON.filter(p=>!!gs(p.id).card).length;
+  document.getElementById('st-card').textContent=cardN;
   document.getElementById('st-tot').textContent=tot;
   document.getElementById('st-hav').textContent=hav;
   document.getElementById('st-ill').textContent=ill;
@@ -697,10 +964,12 @@ function render(){
             (upgradePossible?'<span class="upgrade-dot">↑</span>':'')+
             (language&&LANGS[language]?'<span class="lang-flag">'+LANGS[language].flag+'</span>':'')+
           '</span>'+
+          rowThumbHtml(p)+
           '<button class="sbtn s-'+st+'" onclick="cycleStatus(\''+p.id+'\',event)">'+ICONS[st]+'</button>'+
           '</div>'+
           '<div class="nwrap'+(open?' open':'')+'" id="nw-'+p.id+'">'+
           '<div class="ninner">'+
+          cardBlockHtml(p)+
           '<label class="ill-ex-row">'+
             '<input type="checkbox" '+(illEx?'checked':'')+' onchange="toggleIllEx(\''+p.id+'\',this.checked)">'+
             ' Full art available'+
